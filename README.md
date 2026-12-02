@@ -14,7 +14,8 @@ PORT=8080 HOST=0.0.0.0 npm start
 ```
 
 Node 22.9 or later. Dependencies: [Fastify](https://fastify.dev) 5 (the API), cheerio (HTML),
-[@upstash/redis](https://github.com/upstash/redis-js) (the cache).
+[@upstash/redis](https://github.com/upstash/redis-js) (the cache), `@vercel/functions` (its reads
+after a response).
 
 | Folder | What |
 |---|---|
@@ -481,25 +482,29 @@ V-Cloud's Cloudflare that V-Cloud can change.
 
 Each route's answer is kept in [Upstash Redis](https://upstash.com) (`src/cache.js`), by
 what the request asks (its route, its names, and the query the route reads, in any order: a query
-it does not read is dropped), for as long as it stays true:
+it does not read is dropped). It is fresh for as long as it stays true, then stale for a day:
 
-| Route | Kept | Why |
-|---|---|---|
-| ListPosts | 5 min | new posts come often |
-| SearchPosts | 10 min | |
-| GetPost | 15 min | a site adds links to a post (a series' new episodes) |
-| GetLink, `files` or `external` | 1 hour | where a link leads hardly changes |
-| GetLink, `file` | 5 min | its downloads expire, but not within 5 minutes (Vegadrop's too: 20 minutes on, live) |
+| Route | Fresh | Stale | Why |
+|---|---|---|---|
+| ListPosts | 5 min | 1 day | new posts come often |
+| SearchPosts | 10 min | 1 day | |
+| GetPost | 15 min | 1 day | a site adds links to a post (a series' new episodes) |
+| GetLink, `files`, `post` or `external` | 1 hour | 1 day | where a link leads hardly changes |
+| GetLink, `file` | 5 min | none | its downloads expire, but not within 5 minutes (Vegadrop's too: 20 minutes on, live) |
 
-A repeat answers without reading the sites. Errors are not kept: the next request tries again.
-`Cache-Control: public, max-age=<seconds left>` lets the client keep an answer as long, and
-Vercel's CDN keeps it too, in each of its regions.
+A fresh answer is answered without reading the sites. A stale one is answered at once too, and the
+sites are read again after the response (`waitUntil`, from `@vercel/functions`), for the next
+request: a slow site (RogMovies: 8 s, live 2026-12-02) keeps no one waiting but the first to ask,
+or one a day after. A read that fails keeps the stale answer. Errors are not kept: the next request
+tries again. `Cache-Control: public, max-age=<seconds fresh>` (0 for a stale one) lets the client
+keep an answer as long. Vercel's CDN does not keep it: it keeps only `s-maxage`.
 
 - Every running copy of the API shares the cache: a new one starts with it full. Two requests at
-  once for one URL both read the site.
-- An answer is kept with the time it expires (Redis's `PXAT` too), so a request is one `GET`, and
-  a miss one `SET` more. Keys start with the deployment (`VERCEL_DEPLOYMENT_ID`, `local` elsewhere):
-  a deployment that changes an answer's shape never reads the old one, which expires on its own.
+  once for one URL both read the site, a stale one too.
+- An answer is kept with the times it stops being fresh and stale (Redis's `PXAT`: the end of its
+  stale time), so a request is one `GET`, and a miss one `SET` more. Keys start with the deployment
+  (`VERCEL_DEPLOYMENT_ID`, `local` elsewhere): a deployment that changes an answer's shape never
+  reads the old one, which expires on its own.
 - Redis that fails, or does not answer within 1 s, is a miss: the API reads the sites, and logs
   why. It is not retried.
 - The database: `moviehawk-cache`, through Vercel's Upstash integration, in

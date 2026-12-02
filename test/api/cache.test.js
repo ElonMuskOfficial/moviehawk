@@ -137,6 +137,78 @@ describe('the cache', () => {
     assert.match(key, /^local:\["\/v1\/links\/:link",/);
     assert.ok(Math.abs(JSON.parse(value).expiresAt - (Date.now() + 300_000)) < 5000);
   });
+
+  // Makes every kept answer stale: fresh until a minute ago, stale until `staleUntil`.
+  const staleAll = (redis, staleUntil = Date.now() + 60_000) => {
+    for (const [key, value] of redis.kept) redis.kept.set(key, JSON.stringify({ ...JSON.parse(value), expiresAt: Date.now() - 60_000, staleUntil }));
+  };
+  // The background read: the fakes answer within a turn of the event loop.
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('answers a stale answer at once, and reads the sites again after it', async (t) => {
+    const { engine, calls } = engineFor();
+    const redis = fakeRedis();
+    const server = await app(engine, { redis });
+    t.after(() => server.close());
+    const routes = ['/v1/sites/hdhub4u/posts', '/v1/sites/hdhub4u/search?q=dexter', '/v1/sites/hdhub4u/posts/show', LINK];
+    for (const url of routes) await server.inject(url);
+    staleAll(redis);
+
+    for (const url of routes) {
+      const stale = await server.inject(url);
+      assert.equal(stale.statusCode, 200, url);
+      assert.equal(stale.headers['cache-control'], 'public, max-age=0', url);
+    }
+    await settled();
+
+    assert.equal(calls.length, routes.length * 2);
+    for (const [, value] of redis.kept) assert.ok(JSON.parse(value).expiresAt > Date.now());
+  });
+
+  it('keeps a stale answer when the sites fail to answer again', async (t) => {
+    let tries = 0;
+    const { engine } = fakeEngine(() => {
+      if (++tries > 1) throw new EngineError('transient', 'new10.hdhub4u.cl did not answer within 8000 ms');
+      return { posts: [], hasNextPage: false };
+    });
+    const redis = fakeRedis();
+    const server = await app(engine, { redis });
+    t.after(() => server.close());
+    await server.inject('/v1/sites/hdhub4u/posts');
+    staleAll(redis);
+    const [[, before]] = redis.kept;
+
+    assert.equal((await server.inject('/v1/sites/hdhub4u/posts')).statusCode, 200);
+    await settled();
+
+    assert.equal(tries, 2);
+    assert.equal(redis.kept.values().next().value, before);
+  });
+
+  it('never answers a file stale, its downloads expire: it is read again first', async (t) => {
+    const { engine } = engineFor();
+    const redis = fakeRedis();
+    const server = await app(engine, { redis });
+    t.after(() => server.close());
+    await server.inject(FILE);
+
+    const [[, value]] = redis.kept;
+    assert.equal(JSON.parse(value).staleUntil, JSON.parse(value).expiresAt);
+  });
+
+  it('reads the sites first for an answer past its stale time', async (t) => {
+    const { engine, calls } = engineFor();
+    const redis = fakeRedis();
+    const server = await app(engine, { redis });
+    t.after(() => server.close());
+    await server.inject('/v1/sites/hdhub4u/posts');
+    staleAll(redis, Date.now() - 1);
+
+    const answer = await server.inject('/v1/sites/hdhub4u/posts');
+
+    assert.equal(calls.length, 2);
+    assert.match(answer.headers['cache-control'], /^public, max-age=(299|300)$/);
+  });
 });
 
 describe('redisFromEnv', () => {

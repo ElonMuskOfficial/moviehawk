@@ -2,7 +2,7 @@
  * A link (README.md, The API): GetLink, the page a user would choose on, as the sites lead there.
  */
 import { identify } from '../engine/index.js';
-import { queryOf } from './cache.js';
+import { queryOf, STALE_MS } from './cache.js';
 import { isWebUrl, linkHost, linkName, namedSections, postName, urlOfId } from './names.js';
 import { ProblemError } from './problems.js';
 
@@ -116,9 +116,14 @@ const link = {
   },
 };
 
-// How long an answer is kept, by its kind: a file's downloads expire, but not within 5 minutes;
-// where a link leads hardly changes.
-const TTL_MS = { files: 60 * 60_000, file: 5 * 60_000, post: 60 * 60_000, external: 60 * 60_000 };
+// How long an answer is kept, by its kind: a file's downloads expire, but not within 5 minutes, so
+// a file is never answered stale; where a link leads hardly changes.
+const KEEP = {
+  files: { freshMs: 60 * 60_000, staleMs: STALE_MS },
+  file: { freshMs: 5 * 60_000, staleMs: 0 },
+  post: { freshMs: 60 * 60_000, staleMs: STALE_MS },
+  external: { freshMs: 60 * 60_000, staleMs: STALE_MS },
+};
 
 /**
  * @param {import('fastify').FastifyInstance} app
@@ -132,9 +137,9 @@ export async function linksRoutes(app, { engine, cached }) {
     const { link: id } = request.params;
     const url = urlOfId(id);
     if (!url) throw new ProblemError(400, 'invalidArgument', `Not the name of a link: links/${id}`);
-    return cached(request, reply, ({ kind }) => TTL_MS[kind], async () => ({
+    return cached(request, reply, ({ kind }) => KEEP[kind], async (signal) => ({
       name: linkName(url),
-      ...(await linkOf(engine, url, { signal: request.signal })),
+      ...(await linkOf(engine, url, { signal })),
     }));
   });
 }

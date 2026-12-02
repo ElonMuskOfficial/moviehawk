@@ -2,7 +2,7 @@
  * The sites and their posts (README.md, The API): ListSites, ListPosts, SearchPosts, GetPost.
  */
 import { providerIds } from '../engine/index.js';
-import { queryOf } from './cache.js';
+import { queryOf, STALE_MS } from './cache.js';
 import { namedSections, postName, postUrl } from './names.js';
 import { ProblemError } from './problems.js';
 
@@ -128,7 +128,7 @@ export async function sitesRoutes(app, { engine, domains, cached }) {
     const { site, siteUrl } = siteOf(request);
     const page = Number(request.query.pageToken ?? 1);
     // New posts come often.
-    return cached(request, reply, 5 * 60_000, async () => pageOf(site, page, await engine.scrapeListing(siteUrl, page, { signal: request.signal })));
+    return cached(request, reply, { freshMs: 5 * 60_000, staleMs: STALE_MS }, async (signal) => pageOf(site, page, await engine.scrapeListing(siteUrl, page, { signal })));
   });
 
   app.get('/v1/sites/:site/search', {
@@ -140,7 +140,7 @@ export async function sitesRoutes(app, { engine, domains, cached }) {
   }, async (request, reply) => {
     const { site, siteUrl } = siteOf(request);
     const page = Number(request.query.pageToken ?? 1);
-    return cached(request, reply, 10 * 60_000, async () => pageOf(site, page, await engine.searchPosts(siteUrl, request.query.q, page, { signal: request.signal })));
+    return cached(request, reply, { freshMs: 10 * 60_000, staleMs: STALE_MS }, async (signal) => pageOf(site, page, await engine.searchPosts(siteUrl, request.query.q, page, { signal })));
   });
 
   app.get('/v1/sites/:site/posts/:post', {
@@ -148,8 +148,8 @@ export async function sitesRoutes(app, { engine, domains, cached }) {
   }, async (request, reply) => {
     const { site, siteUrl } = siteOf(request);
     // A site adds links to a post (a series' new episodes).
-    return cached(request, reply, 15 * 60_000, async () => {
-      const { post, sections } = await engine.scrapePost(postUrl(siteUrl, request.params.post), { signal: request.signal });
+    return cached(request, reply, { freshMs: 15 * 60_000, staleMs: STALE_MS }, async (signal) => {
+      const { post, sections } = await engine.scrapePost(postUrl(siteUrl, request.params.post), { signal });
       return {
         // From the URL the site answered at: a post the site renamed is named by its new slug.
         name: postName(site, post.url),
