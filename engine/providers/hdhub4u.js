@@ -204,6 +204,14 @@ export async function scrapeHdHub4uListing(url, options) {
 const SEARCH_API = 'https://search.pingora.fyi/collections/post/documents/search';
 const SEARCH_PAGE_SIZE = 15;
 
+/** A permalink (full URL or "/path") as a post URL on the site's domain; null when it is not one. */
+function postUrlOf(siteUrl, permalink) {
+  if (typeof permalink !== 'string') return null;
+  const { origin } = new URL(siteUrl);
+  const parsed = webUrlOf(permalink.startsWith('/') ? `${origin}${permalink}` : permalink);
+  return parsed && parsed.pathname !== '/' ? `${origin}${parsed.pathname}` : null;
+}
+
 /**
  * Searches HDHub4u's posts as its search page does. The API answers 403 without the site as
  * Referer.
@@ -214,9 +222,7 @@ const SEARCH_PAGE_SIZE = 15;
  * @param {import('../http.js').RequestOptions} [options]
  * @returns {Promise<{ posts: PostCard[], hasNextPage: boolean }>} `posts`: newest first, as the
  *   page sorts them; none when nothing matches. A post's URL is its permalink's path on the site's
- *   domain, as the page links it: the API keeps the domain a post was published on
- *   ("new2.hdhub4u.free", live 2026-10-31: 5 of 6 for "mirzapur"). `hasNextPage`: whether the API
- *   has more posts than the pages up to this one hold.
+ *   domain. `hasNextPage`: whether the API has more posts than the pages up to this one hold.
  * @throws {EngineError} `notFound` for a page after the last; `unrecognized` for an answer without
  *   its hits; and fetchJson's errors.
  */
@@ -237,20 +243,25 @@ export async function searchHdHub4u(siteUrl, query, page, options) {
   if (!Array.isArray(answer?.hits) || typeof answer.found !== 'number') {
     throw new EngineError('unrecognized', 'No hits in the HDHub4u search answer', { url: api.href });
   }
+  const posts = answer.hits.map((hit) => {
+    const url = postUrlOf(siteUrl, hit?.document?.permalink);
+    if (typeof hit?.document?.post_title !== 'string' || !url) return null;
+    return {
+      url,
+      title: hit.document.post_title,
+      posterUrl: hit.document.post_thumbnail ?? null,
+    };
+  });
   // Every hit states its post's link and title: a card has both.
-  if (!answer.hits.every((hit) => typeof hit?.document?.post_title === 'string' && webUrlOf(hit.document.permalink))) {
+  if (posts.some((post) => !post)) {
     throw new EngineError('unrecognized', 'A hit without its post in the HDHub4u search answer', { url: api.href });
   }
-  if (answer.hits.length === 0 && page > 1) {
+  if (posts.length === 0 && page > 1) {
     const last = Math.ceil(answer.found / SEARCH_PAGE_SIZE) || 1;
     throw new EngineError('notFound', `HDHub4u says page ${page} does not exist (its last is ${last})`, { url: api.href });
   }
   return {
-    posts: answer.hits.map(({ document }) => ({
-      url: `${siteUrl}${new URL(document.permalink).pathname}`,
-      title: document.post_title,
-      posterUrl: document.post_thumbnail ?? null,
-    })),
+    posts,
     hasNextPage: page * SEARCH_PAGE_SIZE < answer.found,
   };
 }

@@ -282,10 +282,27 @@ describe('searchHdHub4u', () => {
     assert.equal((await searchHdHub4u(SITE, 'love', 12, api(answerOf(180, 15)))).hasNextPage, false);
   });
 
+  it('resolves root-relative permalinks onto the site\'s domain', async () => {
+    const hits = JSON.stringify({
+      found: 1,
+      page: 1,
+      hits: [{ document: { permalink: '/king-kong-2005-hindi-bluray-full-movie/', post_title: 'King Kong (2005)', post_thumbnail: null } }],
+    });
+    const { posts } = await searchHdHub4u(SITE, 'king', 1, api(hits));
+
+    assert.deepEqual(posts, [{
+      url: `${SITE}/king-kong-2005-hindi-bluray-full-movie/`,
+      title: 'King Kong (2005)',
+      posterUrl: null,
+    }]);
+  });
+
   it('keeps a post on the site\'s domain for a permalink whose path starts with "//"', async () => {
-    const hits = JSON.stringify({ found: 1, page: 1, hits: [{ document: { permalink: 'https://new2.hdhub4u.free//127.0.0.1/a/', post_title: 'A' } }] });
-    const { posts: [post] } = await searchHdHub4u(SITE, 'love', 1, api(hits));
-    assert.equal(new URL(post.url).origin, new URL(SITE).origin);
+    for (const permalink of ['https://new2.hdhub4u.free//127.0.0.1/a/', '//127.0.0.1/a/']) {
+      const hits = JSON.stringify({ found: 1, page: 1, hits: [{ document: { permalink, post_title: 'A' } }] });
+      const { posts: [post] } = await searchHdHub4u(SITE, 'love', 1, api(hits));
+      assert.equal(new URL(post.url).origin, new URL(SITE).origin, permalink);
+    }
   });
 
   it('gives no posts when nothing matches, and is notFound for a page after the last', async () => {
@@ -302,7 +319,7 @@ describe('searchHdHub4u', () => {
   });
 
   it('is unrecognized for a hit without its post\'s link or title', async () => {
-    for (const document of [{ post_title: 'A' }, { permalink: '/a/', post_title: 'A' }, { permalink: `${SITE}/a/` }]) {
+    for (const document of [{ post_title: 'A' }, { permalink: 'a', post_title: 'A' }, { permalink: '/', post_title: 'A' }, { permalink: `${SITE}/a/` }]) {
       const hits = JSON.stringify({ found: 1, page: 1, hits: [{ document }] });
       await assert.rejects(searchHdHub4u(SITE, 'love', 1, api(hits)), { code: 'unrecognized' }, JSON.stringify(document));
     }
