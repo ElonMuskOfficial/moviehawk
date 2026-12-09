@@ -18,25 +18,10 @@ export function textOf(element) {
 }
 
 /**
- * The heading a button is in, when it shares it with others or with text: a line of buttons, such
- * as "720p – Drive | Instant | WATCH" (HDHub4u's episodes, HUBLinks' pages). Lines are headings;
- * a link in a paragraph is in the page's prose.
- *
- * @param {import('cheerio').CheerioAPI} $
- * @param {object} a - An `a[href]` element.
- * @returns {import('cheerio').Cheerio<any> | null} null for a button alone in its heading
- *   ("720p x264 [850MB]"), which states its file itself, or a link in no heading.
- */
-export function lineOf($, a) {
-  const line = $(a).closest('h1, h2, h3, h4, h5, h6');
-  return line.length > 0 && textOf(line) !== textOf($(a)) ? line : null;
-}
-
-/**
  * What a line of buttons starts with, which names what its buttons lead to: "720p – Drive |
  * Instant" starts with "720p" (without the dash after it).
  *
- * @param {import('cheerio').Cheerio<any> | null} line - As lineOf gives it.
+ * @param {import('cheerio').Cheerio<any> | null} line - A block holding a line of buttons.
  * @returns {string} Empty when the line starts with a button, or there is no line.
  */
 export function lineStartOf(line) {

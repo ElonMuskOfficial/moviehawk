@@ -163,6 +163,47 @@ describe('scrapeHdHub4uPost', () => {
     assert.deepEqual(linksOf(sections).map(({ label }) => label), ['EPiSODE 1', 'WATCH-1', 'WATCH-2', 'EPiSODE 2', '2']);
   });
 
+  it('reads a horizontal flex row of headings as one line, without splitting on separator headings', async () => {
+    // Dark S01 (live, 2026-12-09): each episode is a flex div of sibling headings ("EPiSODE 1",
+    // "|", "WATCH-1", "|", "PLYR-2").
+    const page = `<h1 class="page-title"><span class="material-text">Show</span></h1><main class="page-body">
+      <h2>: DOWNLOAD LINKS :</h2>
+      <div style="display: flex; justify-content: center; gap: 5px;">
+        <h3><a href="https://greenmotors.club/?id=1">EPiSODE 1</a></h3><h3>|</h3>
+        <h4><a href="https://hdplay4u.tv/e/1">WATCH-1</a></h4><h3>|</h3>
+        <h4><a href="https://hdstream4u.com/file/1">2</a></h4>
+      </div><hr>
+      <div style="display: flex;">
+        <h4>720p –</h4><h4><a href="https://hubdrive.bar/file/1">Drive</a></h4><h4>|</h4><h4><a href="https://hubcdn.wiki/file/1">Instant</a></h4>
+      </div></main>`;
+
+    const { sections } = await scrapeHdHub4uPost(MOVIE_URL, answer(page));
+
+    assert.deepEqual(sections.map(({ title, lines }) => [title, lines.map((line) => [line.title, line.links.map(({ label }) => label)])]), [
+      [': DOWNLOAD LINKS :', [
+        [null, ['EPiSODE 1', 'WATCH-1', 'WATCH-2']],
+        ['720p', ['Drive', 'Instant']],
+      ]],
+    ]);
+  });
+
+  it('reads headings inside column or container flex divs separately', async () => {
+    const page = `<h1 class="page-title"><span class="material-text">Show</span></h1><main class="page-body">
+      <div style="display: flex;"><p>Note</p></div>
+      <div style="display: flex;"><h2>EPiSODE 1</h2></div>
+      <div style="display: flex; flex-direction: column;">
+        <h3><a href="https://greenmotors.club/?id=1">720p</a></h3>
+        <h3><a href="https://greenmotors.club/?id=2">1080p</a></h3>
+      </div>
+      <div style="display: flex;"><div><h3><a href="https://greenmotors.club/?id=3">4K</a></h3></div></div></main>`;
+
+    const { sections } = await scrapeHdHub4uPost(MOVIE_URL, answer(page));
+
+    assert.deepEqual(sections.map(({ title, lines }) => [title, lines.map((line) => line.title)]), [
+      ['EPiSODE 1', ['720p', '1080p', '4K']],
+    ]);
+  });
+
   it('has no year and no IMDb id for a series that links TMDB in IMDb\'s box', async () => {
     const { post, sections } = await scrapeHdHub4uPost('https://new10.hdhub4u.cl/s/', answer(fixture('series')));
 

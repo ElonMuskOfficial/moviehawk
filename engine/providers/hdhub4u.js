@@ -4,7 +4,7 @@
  */
 import * as cheerio from 'cheerio';
 import { EngineError } from '../errors.js';
-import { lineOf, lineStartOf, linkOf, textOf } from '../html.js';
+import { lineStartOf, linkOf, textOf } from '../html.js';
 import { fetchHtml, fetchJson } from '../http.js';
 import { jsonLdOf } from '../json-ld.js';
 import { newLine, newSection } from '../sections.js';
@@ -48,30 +48,33 @@ function isButton($, a) {
 }
 
 /**
- * The post's download buttons, as the page groups them: a heading or a paragraph with buttons is a
- * line; a heading without links is the title of the lines under it, up to the next one:
- * ": DOWNLOAD LINKS :" over "480p x264 [1GB]", "EPiSODE 1" over "720p – Drive | Instant | WATCH",
- * "Download Links" over "Torrent Link" (live, 2026-11-02: 729 posts,
- * 5,076 buttons in 3,500 lines, each line under such a heading). What a heading says plays no part:
- * an episode, a note ("[HINDI – TAMIL – TELUGU]") and a film of a collection are titles alike. A
- * heading with links but no button ("[How To Download]", the screenshots) is neither, nor is an
- * empty one. A paragraph titles nothing (it is the post's prose: its plot, its notes), but for one
- * that the page sets apart as a heading: all bold, without links, alone between two rules,
+ * The post's download buttons, as the page groups them: a heading, a horizontal flex row of
+ * headings ("EPiSODE 1 | WATCH-1 | PLYR-2", each in its own heading inside one flex `<div>`), or
+ * a paragraph with buttons is a line; a heading without links is the title of the lines under it,
+ * up to the next one: ": DOWNLOAD LINKS :" over "480p x264 [1GB]", "EPiSODE 1" over
+ * "720p – Drive | Instant | WATCH", "Download Links" over "Torrent Link" (live, 2026-11-02: 729
+ * posts, 5,076 buttons in 3,500 lines, each line under such a heading). What a heading says plays
+ * no part: an episode, a note ("[HINDI – TAMIL – TELUGU]") and a film of a collection are titles
+ * alike. A heading with links but no button ("[How To Download]", the screenshots) is neither, nor
+ * is an empty one. A paragraph titles nothing (it is the post's prose: its plot, its notes), but
+ * for one that the page sets apart as a heading: all bold, without links, alone between two rules,
  * `<hr><p><strong>| BONUS EPiSODES |</strong></p><hr>` (live, 2026-11-03: 261 posts of 2017 to
  * 2026, 5 such paragraphs over lines: "| BONUS EPiSODES |", "New Episodes Every Week",
  * "[DS4K – Encoded from 4K]"; a storyline alone between rules is not bold).
  *
  * @returns {Section[]} In page order; a line's title is its text before its first button ("720p"),
- *   or, for a button alone in its heading, its text ("720p x264 [850MB]"), or null for a line of
+ *   or, for a button alone in its line, its text ("720p x264 [850MB]"), or null for a line of
  *   buttons only ("EPiSODE 1 | WATCH"); a link's label is its button's name (buttonOf).
  */
 function sectionsOf($, body) {
   const sections = [];
   let section = newSection();
   sections.push(section);
+  const isLine = (element) => $(element).is(LINE) || isFlexLine($, element);
   // The page's blocks, rules too, without the empty ones: a rule's neighbours are what is next to it.
-  const blocks = body.find(`${LINE}, hr`).toArray()
-    .filter((element) => $(element).parents(LINE).length === 0) // part of the line around it
+  const blocks = body.find(`${LINE}, div[style], hr`).toArray()
+    .filter((element) => $(element).is('hr') || isLine(element))
+    .filter((element) => !$(element).parents().toArray().some(isLine)) // part of the line around it
     .filter((element) => $(element).is('hr') || textOf($(element)) || $(element).find('img, a[href]').length > 0);
   for (const [index, element] of blocks.entries()) {
     if ($(element).is('hr')) continue;
@@ -85,11 +88,29 @@ function sectionsOf($, body) {
     }
     const buttons = links.filter((a) => isButton($, a));
     if (buttons.length === 0) continue;
-    // lineOf is null for a button alone in its heading or paragraph, which names its file itself.
-    const title = lineOf($, buttons[0]) ? lineStartOf($(element)) : textOf($(element));
-    section.lines.push(newLine(title, buttons.map((a) => linkOf($, a, buttonOf($, a)))));
+    // A button alone in its line names its file itself; otherwise the text before the buttons does.
+    const alone = buttons.length === 1 && textOf($(element)) === textOf($(buttons[0]));
+    const title = alone ? textOf($(element)) : lineStartOf($(element));
+    section.lines.push(newLine(title, buttons.map((a) => linkOf($, a, buttonOf($, a, links)))));
   }
   return sections.filter(({ lines }) => lines.length > 0);
+}
+
+/**
+ * Whether a div is a horizontal flex row of headings with links ("EPiSODE 1 | WATCH-1 | PLYR-2",
+ * each in its own `<h3>`/`<h4>` inside one flex `<div>`, live 2026-12-09: Dark S01), which sits on
+ * one visual line without being a column or outer layout container.
+ *
+ * @returns {boolean}
+ */
+function isFlexLine($, element) {
+  if (!$(element).is('div')) return false;
+  const style = $(element).attr('style') ?? '';
+  return /(?:^|;)\s*display\s*:\s*(?:inline-)?flex\b/i.test(style)
+    && !/(?:^|;)\s*flex-direction\s*:\s*column/i.test(style)
+    && $(element).find(HEADING).length > 0
+    && $(element).find('a[href]').length > 0
+    && $(element).find('div, p, hr').length === 0;
 }
 
 /**
@@ -161,12 +182,10 @@ export async function scrapeHdHub4uPost(url, options) {
  *
  * @returns {string} The button's text, or the player's name for a number after a player.
  */
-function buttonOf($, a) {
+function buttonOf($, a, links) {
   const text = textOf($(a));
-  const line = /^\d+$/.test(text) ? lineOf($, a) : null;
-  if (!line) return text;
-  const buttons = line.find('a[href]').toArray();
-  const before = buttons[buttons.indexOf(a) - 1];
+  if (!/^\d+$/.test(text)) return text;
+  const before = links[links.indexOf(a) - 1];
   const player = before && PLAYER.exec(textOf($(before)))?.[1];
   return player ? `${player}-${text}` : text;
 }
