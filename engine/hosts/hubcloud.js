@@ -1,12 +1,12 @@
 /**
- * HubCloud's file page (hubcloud.ist/drive/<id>, /video/<id>): the file's name and size, as the
+ * HubCloud's file page (hubcloud.ist/drive/<id>, /video/<id>, /box/<id>): the file's name and size, as the
  * page states them in its file card, and the link to its download page (gamerxyt.com/hubcloud.php),
  * which lists the file's servers. V-Cloud (vcloud.js) is the same software: its file card and
  * download page are read here too (detailsOf, downloadsOf).
  */
 import * as cheerio from 'cheerio';
 import { EngineError } from '../errors.js';
-import { textOf } from '../html.js';
+import { textOf, urlOf } from '../html.js';
 import { fetchHtml, followRedirects } from '../http.js';
 import { webUrlOf } from '../urls.js';
 
@@ -61,7 +61,7 @@ export async function resolveHubCloud(url, options) {
   const details = detailsOf($file, url, 'HubCloud');
   // The link to the download page is the file card's one primary button: `#download` on a
   // /drive/ page, without the id on a /video/ page (live, 2026-10-31: 40 of 40 and 8 of 8).
-  const downloadUrl = $file('a.btn-primary[href]').first().prop('href');
+  const downloadUrl = urlOf($file('a.btn-primary[href]').first());
   if (!downloadUrl) throw new EngineError('unrecognized', 'No link to the download page on the HubCloud file page', { url });
   return { ...details, downloads: await downloadsOf(await fetchHtml(downloadUrl, options), options, 'HubCloud') };
 }
@@ -88,7 +88,8 @@ export function detailsOf($, url, host) {
  * from its script: PixelServer's `href` is "pixeldrain.dev/u/negn6f" on every page, a file that
  * is not there, and `var pxl = "<the file's>"; document.getElementById("pxl-1").href = pxl;`
  * replaces it (live, 2026-11-03: HubCloud and V-Cloud alike). A button without a link
- * (V-Cloud's "Download [Server : 1]", `href=""`) leads nowhere, and is left out.
+ * (V-Cloud's "Download [Server : 1]", `href=""`), or whose link is no URL, leads nowhere, and is
+ * left out.
  *
  * @param {{ html: string, url: string }} page - The download page, as fetchHtml read it.
  * @param {import('../http.js').RequestOptions} [options] - For its servers (10Gbps's redirects).
@@ -104,7 +105,8 @@ export async function downloadsOf(page, options, host) {
   // but are not buttons.
   const buttons = $('.card-body h2 a.btn[href]').toArray()
     .filter((a) => $(a).attr('href').trim())
-    .map((a) => ({ label: textOf($(a)), url: scripted.get($(a).attr('id')) ?? $(a).prop('href') }));
+    .map((a) => ({ label: textOf($(a)), url: scripted.get($(a).attr('id')) ?? urlOf($(a)) }))
+    .filter(({ url: link }) => link);
   if (buttons.length === 0) throw new EngineError('unrecognized', `No servers on the ${host} download page`, { url });
   return Promise.all(buttons.map((button) => downloadOf(button, options)));
 }
@@ -120,7 +122,7 @@ function scriptedHrefsOf($) {
   const values = new Map([...script.matchAll(/\bvar\s+(\w+)\s*=\s*"(https?:\/\/[^"]+)"/g)].map(([, name, value]) => [name, value]));
   const hrefs = new Map();
   for (const [, id, name] of script.matchAll(/getElementById\(\s*["']([^"']+)["']\s*\)\.href\s*=\s*(\w+)\s*;/g)) {
-    if (values.has(name)) hrefs.set(id, values.get(name));
+    if (webUrlOf(values.get(name))) hrefs.set(id, values.get(name));
   }
   return hrefs;
 }

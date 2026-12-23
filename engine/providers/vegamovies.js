@@ -9,7 +9,7 @@
  */
 import * as cheerio from 'cheerio';
 import { EngineError } from '../errors.js';
-import { isButtonsBlock, linkOf, textOf } from '../html.js';
+import { isButtonsBlock, linkOf, textOf, urlOf } from '../html.js';
 import { fetchHtml, fetchJson } from '../http.js';
 import { newLine, newSection } from '../sections.js';
 import { webUrlOf } from '../urls.js';
@@ -139,7 +139,7 @@ function posterOf($) {
 // The IMDb id, from the body's link to its title page ("www.imdb.com/title/tt22084616/").
 function imdbIdOf($, body) {
   for (const a of body.find('a[href]').toArray()) {
-    const url = webUrlOf($(a).prop('href'));
+    const url = webUrlOf(urlOf($(a)));
     const id = url && /(?:^|\.)imdb\.com$/.test(url.hostname) ? IMDB_TITLE.exec(url.pathname)?.[1] : null;
     if (id) return id;
   }
@@ -171,13 +171,13 @@ export async function scrapeVegamoviesListing(site, url, options) {
   const $ = cheerio.load(page.html, { baseURI: page.url });
   const posts = $('.movies-grid > a[href]').toArray().map((card) => {
     const image = $(card).find('img').first();
-    const poster = [image.attr('data-src'), image.attr('src')].map((src) => src && webUrlOf(new URL(src, page.url).href)).find(Boolean);
+    const poster = [image.attr('data-src'), image.attr('src')].map((src) => src && URL.canParse(src, page.url) && webUrlOf(new URL(src, page.url).href)).find(Boolean);
     return {
-      url: $(card).prop('href'),
+      url: urlOf($(card)),
       title: textOf($(card).find('.poster-title').first()) || image.attr('alt')?.trim() || '',
       posterUrl: poster?.href ?? null,
     };
-  });
+  }).filter(({ url: link }) => webUrlOf(link));
   if (posts.length === 0) throw new EngineError('unrecognized', `No posts on the ${site.name} listing page`, { url });
   return { posts, hasNextPage: $('.pagination a.next-btn[href]').length > 0 };
 }

@@ -15,7 +15,7 @@
 import * as cheerio from 'cheerio';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { EngineError } from '../errors.js';
-import { textOf } from '../html.js';
+import { textOf, urlOf } from '../html.js';
 import { fetchHtml, fetchJson } from '../http.js';
 import { webUrlOf } from '../urls.js';
 
@@ -55,15 +55,16 @@ export async function resolveVegaDrive(url, options) {
 
   const session = cookiesOf(page.headers);
   const primary = $('a.btn-download-primary[href]').first();
-  const mirrors = $('.mirrors-grid a[href]').toArray().map((a) => ({
-    server: new URL($(a).prop('href')).pathname.split('/').filter(Boolean).at(-1) ?? 'other',
+  const primaryUrl = urlOf(primary);
+  const mirrors = $('.mirrors-grid a[href]').toArray().filter((a) => urlOf($(a))).map((a) => ({
+    server: new URL(urlOf($(a))).pathname.split('/').filter(Boolean).at(-1) ?? 'other',
     kind: 'page',
-    url: $(a).prop('href'),
+    url: urlOf($(a)),
     // Its name, without the arrow beside it: "Telegram", not "Telegram →".
     label: textOf($(a).find('img + span').first()) || textOf($(a)),
   }));
   const downloads = [
-    ...(primary.length > 0 ? [await vegadropOf(primary.prop('href'), textOf(primary.find('.primary-link-content > span').first()) || textOf(primary), { ...options, session, referer: page.url })] : []),
+    ...(primaryUrl ? [await vegadropOf(primaryUrl, textOf(primary.find('.primary-link-content > span').first()) || textOf(primary), { ...options, session, referer: page.url })] : []),
     ...mirrors,
   ];
   if (downloads.length === 0) throw new EngineError('unrecognized', 'No downloads on the VegaDrive file page', { url });

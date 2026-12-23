@@ -42,14 +42,30 @@ function textBefore(node, stop) {
 }
 
 /**
+ * An element's link or image, absolute. Cheerio throws a TypeError for one that is no URL
+ * ("https://hub cloud.ist/..."): one typo on a page would fail all of it.
+ *
+ * @param {import('cheerio').Cheerio<any>} element - On a page loaded with its address as `baseURI`.
+ * @param {'href' | 'src'} [name]
+ * @returns {string | null} null for none, or for one that is no URL.
+ */
+export function urlOf(element, name = 'href') {
+  try {
+    return element.prop(name) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {import('cheerio').CheerioAPI} $ - The page, loaded with its address as `baseURI`.
  * @param {object} a - One of its `a[href]` elements.
  * @param {string} [label] - The button's name, when its text does not say it (a provider's own
  *   reading); its text by default.
- * @returns {Link}
+ * @returns {Link} A link that is no URL (a typo) is given as the page writes it.
  */
 export function linkOf($, a, label = textOf($(a))) {
-  return { url: $(a).prop('href'), label: label || null };
+  return { url: urlOf($(a)) ?? $(a).attr('href'), label: label || null };
 }
 
 /**

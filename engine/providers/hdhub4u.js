@@ -4,7 +4,7 @@
  */
 import * as cheerio from 'cheerio';
 import { EngineError } from '../errors.js';
-import { lineStartOf, linkOf, textOf } from '../html.js';
+import { lineStartOf, linkOf, textOf, urlOf } from '../html.js';
 import { fetchHtml, fetchJson } from '../http.js';
 import { jsonLdOf } from '../json-ld.js';
 import { newLine, newSection } from '../sections.js';
@@ -43,7 +43,7 @@ function isButton($, a) {
   if (!text) return false;
   if ($(a).closest(HEADING).length === 0 && textOf($(a).closest('p')) !== text) return false;
   // Any URL, a torrent's magnet too: which to follow is the consumer's (identify).
-  const url = webUrlOf($(a).prop('href'));
+  const url = webUrlOf(urlOf($(a)));
   return !(url && hasLabel(url, 'hdhub4u'));
 }
 
@@ -166,9 +166,9 @@ export async function scrapeHdHub4uPost(url, options) {
       url: page.url,
       title,
       year: Number(YEAR.exec(title)?.[1]) || null,
-      imdbId: imdbIdOf($('[data-attrid="kc:/film/film:reviews"] a[href]').first().prop('href')),
+      imdbId: imdbIdOf(urlOf($('[data-attrid="kc:/film/film:reviews"] a[href]').first())),
       // The poster is the body's first image.
-      posterUrl: body.find('img[src]').first().prop('src') ?? null,
+      posterUrl: urlOf(body.find('img[src]').first(), 'src'),
       publishedAt: isoDateOf(datePublished),
     },
     sections: sectionsOf($, body),
@@ -209,10 +209,10 @@ export async function scrapeHdHub4uListing(url, options) {
   const $ = cheerio.load(page.html, { baseURI: page.url });
   // A card without its post's link is no post's card.
   const posts = $('ul.recent-movies li').toArray().map((card) => ({
-    url: $(card).find('figcaption a[href]').first().prop('href'),
+    url: urlOf($(card).find('figcaption a[href]').first()),
     title: textOf($(card).find('figcaption').first()),
-    posterUrl: $(card).find('img[src]').first().prop('src') ?? null,
-  })).filter(({ url }) => url);
+    posterUrl: urlOf($(card).find('img[src]').first(), 'src'),
+  })).filter(({ url: link }) => webUrlOf(link));
   if (posts.length === 0) throw new EngineError('unrecognized', 'No posts on the HDHub4u listing page', { url });
   return { posts, hasNextPage: $('.pagination a.next[href]').length > 0 };
 }

@@ -6,10 +6,11 @@
  */
 import * as cheerio from 'cheerio';
 import { EngineError } from '../errors.js';
-import { linkOf, textOf } from '../html.js';
+import { linkOf, textOf, urlOf } from '../html.js';
 import { fetchHtml } from '../http.js';
 import { jsonLdOf } from '../json-ld.js';
 import { newLine, newSection } from '../sections.js';
+import { webUrlOf } from '../urls.js';
 
 /** @typedef {import('./index.js').Post} Post
  * @typedef {import('./index.js').PostCard} PostCard
@@ -156,11 +157,12 @@ function cardsOf($, url) {
   if (current && current !== requested) {
     throw new EngineError('notFound', `4KHDHub says page ${requested} does not exist (its last is ${current})`, { url });
   }
+  // A card without its post's link is no post's card.
   const posts = $('.card-grid a[href]').toArray().map((card) => ({
-    url: $(card).prop('href'),
+    url: urlOf($(card)),
     title: textOf($(card).find('.movie-card-title').first()),
-    posterUrl: $(card).find('img[src]').first().prop('src') ?? null,
-  }));
+    posterUrl: urlOf($(card).find('img[src]').first(), 'src'),
+  })).filter(({ url: link }) => webUrlOf(link));
   return { posts, hasNextPage: $('.pagination a.pagination-next[href]').length > 0 };
 }
 
