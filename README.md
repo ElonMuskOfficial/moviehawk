@@ -1,7 +1,8 @@
 # MovieHawk
 
 An engine that reads movie and series sites (HDHub4u, 4KHDHub, Vegamovies, RogMovies), and a read-only HTTP API over it
-for web and mobile apps. Every request reads the live sites: there is no database.
+for web and mobile apps. It reads the live sites, and keeps its answers a while in a cache
+([Cache](#cache)): there is no database.
 
 Written from scratch. The old crawler, API and bot stay in
 [moviehawk-bot](https://github.com/ElonMuskOfficial/moviehawk-bot), running until their
@@ -146,7 +147,7 @@ consumer makes its own flow of them (the API's: GetLink).
 - `expand` gives a gateway page's links as the page gives them: a torrent, a host the engine does
   not know, HubCloud's Telegram link. Which to follow is the consumer's: `identify` is null for
   each of those. It reads one page, on its gateway's current domain.
-- `resolve` reads HubCloud and HubCDN; another host's file is `unsupported`. A HubCDN file has
+- `resolve` reads HubCloud, HubCDN, V-Cloud, FastDL and VegaDrive; another host's file is `unsupported`. A HubCDN file has
   one download, `direct`: the file's URL (on R2 or Google) that its page's script holds,
   base64-encoded. Its name and size are that URL's headers, asked for with a HEAD request, which
   sends none of the file (a ranged GET would not do: Google answers it with the whole file); when
@@ -465,7 +466,7 @@ old domain meanwhile, while it redirects.
 
 When GitHub does not answer, or gives domains that cannot be used (no domain for one of
 `FALLBACK_DOMAINS`' labels, a domain with a path), the API starts with `FALLBACK_DOMAINS`, those
-of 2026-11-03, and logs why. Every label the engine reads is one of them (the four sites, and
+of 2026-12-23, and logs why. Every label the engine reads is one of them (the four sites, and
 every gateway and host it opens: NexDrive, V-Cloud, FastDL and VegaDrive too), so a new label goes
 into moviehawk-domains' `domains.json` before the API that needs it is deployed.
 
@@ -518,7 +519,7 @@ keep an answer as long. Vercel's CDN does not keep it: it keeps only `s-maxage`.
 of [moviehawk](https://github.com/ElonMuskOfficial/moviehawk) through Vercel's GitHub integration,
 every push deployed. Vercel's Fastify preset finds `src/server.js` (an entrypoint that imports
 Fastify) and serves its default export as one Vercel Function, in the region the project's
-settings name. Each instance starts the app once and has its own cache; Vercel stops it when
+settings name. Each instance starts the app once; all share one cache ([Cache](#cache)). Vercel stops it when
 traffic stops. A client that disconnects does not end its request there: the API reads on, 30 s
 at most. HubCDN answers HTTP 429 to many requests at once from Vercel (live, 2026-11-02); one at a
 time they pass.
@@ -536,8 +537,8 @@ it. It has no cache (Cache): it reads the sites on every request.
   form (GitHub, and the sites' own `?s=`).
 - **`links` are top-level, not under their post**: a link is read from its URL alone. Under its
   post, every link request would read the post again, and break when the site edits it.
-- **GetLink's answer has a `kind`**, one of three shapes: a link is the page the user would see
-  next, and that is a list of files, a file, or another site's page.
+- **GetLink's answer has a `kind`**, one of four shapes: a link is the page the user would see
+  next, and that is a list of files, a file, a post, or another site's page.
 - **No Get or List for every resource** (AIP-121): only the routes a consumer uses.
 - **`pageToken` is the site's page number**, not an opaque token (AIP-158): the sites number their
   pages, and nothing else finds a page. Clients still only pass back the `nextPageToken` given.
