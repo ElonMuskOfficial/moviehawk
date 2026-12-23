@@ -7,7 +7,6 @@ import Fastify from 'fastify';
 import { createCache } from './cache.js';
 import { PROBLEM_TYPE, problem, problemOf } from './problems.js';
 import { linksRoutes } from './links.js';
-import { mcpRoutes } from './mcp.js';
 import { sitesRoutes } from './sites.js';
 
 // Names are long: a GreenMotors link's is up to 540 characters, an HDHub4u post's up to 143
@@ -82,7 +81,6 @@ export async function setUpApp(app, { engine, domains, redis = null }) {
   const cached = createCache(redis);
   await app.register(sitesRoutes, { engine, domains, cached });
   await app.register(linksRoutes, { engine, cached });
-  await app.register(mcpRoutes);
 }
 
 /**
