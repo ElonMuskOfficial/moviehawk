@@ -19,13 +19,18 @@ export function webUrlOf(text) {
   return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
 }
 
+// Other spellings a site's domain has taken: vegamovies.lease moved to vegamoviez.im (2026-12-23).
+const SPELLINGS = new Map([['vegamovies', ['vegamoviez']]]);
+
 /**
  * @param {URL} url
  * @param {string} label - such as "hubcloud"
- * @returns {boolean} Whether one of the hostname's labels is `label` (hostnames are lower case).
+ * @returns {boolean} Whether one of the hostname's labels is `label`, or another spelling of it
+ *   (hostnames are lower case).
  */
 export function hasLabel(url, label) {
-  return url.hostname.split('.').includes(label);
+  const labels = url.hostname.split('.');
+  return [label, ...(SPELLINGS.get(label) ?? [])].some((spelling) => labels.includes(spelling));
 }
 
 /**

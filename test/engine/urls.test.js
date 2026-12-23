@@ -18,6 +18,12 @@ describe('hasLabel', () => {
     assert.equal(hasLabel(new URL('https://t.me/hubcloudreport'), 'hubcloud'), false);
     assert.equal(hasLabel(new URL('https://myhubcloud.ist/'), 'hubcloud'), false);
   });
+
+  it("matches a site's other spelling of its label", () => {
+    assert.equal(hasLabel(new URL('https://vegamoviez.im/a/'), 'vegamovies'), true);
+    assert.equal(hasLabel(new URL('https://vegamoviez.im/a/'), 'rogmovies'), false);
+    assert.equal(onCurrentDomain(new URL('https://vegamoviez.cv/a/'), { vegamovies: 'https://vegamoviez.im' }), 'https://vegamoviez.im/a/');
+  });
 });
 
 describe('onCurrentDomain', () => {

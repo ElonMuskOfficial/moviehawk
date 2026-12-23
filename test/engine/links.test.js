@@ -22,6 +22,8 @@ describe('identify', () => {
     assert.deepEqual(identify('https://4khdhub.fans/dexter-resurrection-series-2297/'), { type: 'post', id: '4khdhub' });
     assert.deepEqual(identify('https://new10.hdhub4u.cl/wrong-turn-2003-hindi-bluray-full-movie/'), { type: 'post', id: 'hdhub4u' });
     assert.equal(identify('https://4khdhub.one/category/movies/'), null);
+    // Vegamovies' new domain spells its label with a "z".
+    assert.deepEqual(identify('https://vegamoviez.im/download-raazi-2018/'), { type: 'post', id: 'vegamovies' });
   });
 
   it('is null for a page that names no file, a site the engine does not know, or no web URL', () => {
