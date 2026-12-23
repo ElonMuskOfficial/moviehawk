@@ -7,6 +7,8 @@ const LIVE = [
   ['https://hubcloud.ist/drive/1z0cw0xpymizwio', 'hubcloud', '1z0cw0xpymizwio'],
   ['https://hubcloud.ist/drive/--3gp--l-11g0et', 'hubcloud', '--3gp--l-11g0et'],
   ['https://hubcloud.ist/video/0f9100t1nvzvvyc', 'hubcloud', '0f9100t1nvzvvyc'],
+  // 2026-12-23, behind HubDrive's file pages.
+  ['https://hubcloud.mov/box/g9g1jswt6h1rumj', 'hubcloud', 'g9g1jswt6h1rumj'],
   ['https://hubcloud.foo/drive/169wy9tkx7bbky7', 'hubcloud', '169wy9tkx7bbky7'],
   ['https://hubcdn.club/file/ALM7MJGBLnosjv5Fx6gttxDrr', 'hubcdn', 'ALM7MJGBLnosjv5Fx6gttxDrr'],
   ['https://hubcdn.wiki/file/7kbCWntPMvf4Gej61qnkQnmgS', 'hubcdn', '7kbCWntPMvf4Gej61qnkQnmgS'],

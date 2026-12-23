@@ -32,7 +32,8 @@ const onlySegment = (url) => {
 // catalogs).
 // `resolve`: the reader of the host's download servers, for a host a consumer needs resolved.
 const HOSTS = [
-  { id: 'hubcloud', externalId: pathId('drive', 'video'), resolve: resolveHubCloud },
+  // HubCloud's "/box/<id>": live, 2026-12-23, behind half of HDHub4u's new posts.
+  { id: 'hubcloud', externalId: pathId('drive', 'video', 'box'), resolve: resolveHubCloud },
   { id: 'hubcdn', externalId: pathId('file'), resolve: resolveHubCdn },
   // Vegamovies' and RogMovies' hosts, behind NexDrive (live, 2026-11-03: 168 posts of 2020 to
   // 2026). V-Cloud: "vcloud.beer/<id>" (and vcloud.zip, its older domain); its "/api/index.php"
