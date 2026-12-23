@@ -8,25 +8,25 @@
 
 export const DOMAINS_URL = 'https://raw.githubusercontent.com/ElonMuskOfficial/moviehawk-domains/main/domains.json';
 
-// Only for when DOMAINS_URL cannot be read: the domains of 2026-11-03. A site that moved since
+// Only for when DOMAINS_URL cannot be read: the domains of 2026-12-23. A site that moved since
 // still answers on its old domain while it redirects to the new one (for days). Every site,
 // gateway and host the engine reads has one, so the API reads each on its own domain, never on the
 // one a link names.
 export const FALLBACK_DOMAINS = Object.freeze({
-  hdhub4u: 'https://new10.hdhub4u.cl',
-  '4khdhub': 'https://4khdhub.one',
-  vegamovies: 'https://vegamovies.lease',
-  rogmovies: 'https://rogmovies.im',
+  hdhub4u: 'https://new18.hdhub4u.cl',
+  '4khdhub': 'https://4khdhub.lol',
+  vegamovies: 'https://vegamovies.latino',
+  rogmovies: 'https://rogmovies.hair',
   greenmotors: 'https://greenmotors.cc',
   hblinks: 'https://hblinks.lol',
-  hubdrive: 'https://hubdrive.bar',
+  hubdrive: 'https://hubdrive.blog',
   nexdrive: 'https://nexdrive.beer',
-  hubcloud: 'https://hubcloud.ist',
+  hubcloud: 'https://hubcloud.mov',
   hubcdn: 'https://hubcdn.wiki',
-  vcloud: 'https://vcloud.beer',
+  vcloud: 'https://vcloud.my',
   fastdl: 'https://fastdl.beer',
   // Posts link one.vegadrive.app, which redirects here.
-  vegadrive: 'https://one.vegadrive.me',
+  vegadrive: 'https://two.vegadrive.me',
 });
 
 const TIMEOUT_MS = 10_000;
