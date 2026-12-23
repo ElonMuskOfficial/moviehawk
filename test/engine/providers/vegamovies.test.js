@@ -40,12 +40,12 @@ describe('scrapeVegamoviesPost', () => {
     assert.equal((await scrapeVegamoviesPost(VEGA, VEGA_POST, answer('<h1 class="post-title">A</h1>'))).post.posterUrl, null);
   });
 
-  it('gives each paragraph of buttons as a line titled by the heading over it; Watch Online, after a rule, untitled', async () => {
+  it('gives each paragraph of buttons as a line titled by the heading over it; Watch Online, after a rule, without one', async () => {
     const { sections } = await scrapeVegamoviesPost(VEGA, VEGA_POST, answer(fixture('vegamovies-series.html')));
 
     const servers = ['⚡ G-Direct [Instant]', '⚡ V-Cloud [Resumable]'];
     assert.deepEqual(shapeOf(sections), [
-      [null, [[null, ['Watch Online']]]],
+      ['** DOWNLOAD हिंदी Dubbed DD 5.1 – Korean * (हिन्दी में) **', [[null, ['Watch Online']]]],
       [null, [
         ['Season 1 {Hindi-Korean} 480p WEB-DL x264 [160MB/E]', [...servers, '⚡ Batch/Zip [1.1GB]']],
         ['Season 1 {Hindi-Korean} 720p WEB-DL x264 [300MB/E]', [...servers, '⚡ Batch/Zip [2.3GB]']],
@@ -88,6 +88,24 @@ describe('scrapeVegamoviesPost', () => {
 
     assert.equal(post.imdbId, 'tt0000001');
     assert.deepEqual(shapeOf(sections), [[null, [['A Post (2020) 480p [300MB]', ['Download Now']]]]]);
+  });
+
+  it('titles the section after a notice: a bold paragraph with words right above a rule', async () => {
+    const line = '<h5>720p</h5><p><a href="https://nexdrive.beer/genxfm1/"><button>Download Now</button></a></p>';
+    const titlesAfter = async (before) => (await scrapeVegamoviesPost(VEGA, VEGA_POST, answer(postWith(`${before}${line}`)))).sections.map(({ title }) => title);
+
+    assert.deepEqual(await titlesAfter('<p><span><strong>** DOWNLOAD Hindi **</strong></span></p><hr>'), ['** DOWNLOAD Hindi **']);
+    for (const before of [
+      '<p>Beloved heroes face a threat.</p><hr>', // a synopsis
+      '<p><strong>Note:</strong> the story of a threat.</p><hr>', // bold in part
+      '<p><strong>—–==___==—–</strong></p><hr>', // a divider drawn in dashes
+      '<p><strong>** DOWNLOAD Hindi **</strong></p>', // not above a rule
+      '<p><strong>Thank you, <a href="https://vegamovies.lease/">Vegamovies</a></strong></p><hr>', // a sentence with a link
+    ]) {
+      assert.deepEqual(await titlesAfter(before), [null], before);
+    }
+    // A heading a rule parts from the lines is nearer to them than the notice.
+    assert.deepEqual(await titlesAfter('<p><strong>** DOWNLOAD **</strong></p><hr><h3>• Episodes 01 To 04 •</h3><hr>'), ['• Episodes 01 To 04 •']);
   });
 
   it("gives a button to another post of the site as any: an English post's link to its Hindi one", async () => {

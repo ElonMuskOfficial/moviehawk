@@ -1,5 +1,5 @@
 /**
- * Vegamovies (vegamovies.lease) and RogMovies (rogmovies.im): two sites of one WordPress theme
+ * Vegamovies (vegamoviez.im) and RogMovies (rogmovies.hair): two sites of one WordPress theme
  * (`vegamoviesofficial`, `rogmoviesofficial`), read alike, each under its own id. Their post pages
  * (/<slug>/), listing pages (/, /page/<n>/) and the search API their search page asks
  * (/ts-search.php). Every download button leads to a NexDrive page (gateways/nexdrive.js).
@@ -73,7 +73,10 @@ export async function scrapeVegamoviesPost(site, url, options) {
  *   lines ("Movie Info:" over the info box, "Screenshots" over its images) titles nothing.
  * The other links are in sentences or the info box: the site's own ("RogMovies", a genre), IMDb's
  * rating. A button to another post of the site is a line as any: an English post's "Download Now"
- * to its Hindi one (live, 2026-11-03), which identify names a post. Nothing is read from words.
+ * to its Hindi one (live, 2026-11-03), which identify names a post. No words are read.
+ *
+ * A notice (isNotice) titles the section after it as a heading does: "** DOWNLOAD हिंदी Dubbed
+ * ORG – English * (हिन्दी में) **" (live, 2026-12-23: 129 of 344 posts).
  *
  * @returns {Section[]} In page order; a section without lines is left out.
  */
@@ -81,8 +84,8 @@ function sectionsOf($, body) {
   const sections = [];
   let section = newSection();
   sections.push(section);
-  // `heading`: the last heading, not yet used; `title`: a heading that only rules part from what
-  // comes next, a section's title if lines come.
+  // `heading`: the last heading, not yet used; `title`: a heading or a notice that only rules part
+  // from what comes next, a section's title if lines come.
   let heading = null;
   let title = null;
   for (const element of body.find(`${HEADING}, p, hr`).toArray()) {
@@ -114,12 +117,20 @@ function sectionsOf($, body) {
       section.lines.push(newLine(heading, $element.find('a[href]').toArray().map((a) => linkOf($, a))));
       heading = null;
     } else if (textOf($element) || $element.find('img, a[href]').length > 0) {
-      // A paragraph of text or images: what is before the lines is no title of theirs.
+      // A paragraph of text or images: what is before it is no title of the lines after it.
       heading = null;
-      title = null;
+      title = isNotice($, $element) ? textOf($element) : null;
     }
   }
   return sections.filter(({ lines }) => lines.length > 0);
+}
+
+// A notice over the downloads: a paragraph all in bold, with words, right above a rule. The bold
+// leaves out a synopsis there, the words a divider drawn in dashes.
+function isNotice($, $p) {
+  const text = textOf($p);
+  return $p.next().is('hr') && /\p{L}/u.test(text) && $p.find('img, a[href]').length === 0
+    && textOf($p.find('strong, b').first()) === text;
 }
 
 /**
