@@ -23,7 +23,7 @@ async function connect(t, answer) {
     const { content, isError = false } = await client.callTool({ name, arguments: args });
     return { text: content.map(({ text }) => text).join('\n'), isError };
   };
-  return { address, client, call, calls };
+  return { app, address, client, call, calls };
 }
 
 const card = (title, url = POST_URL) => ({ url, title, posterUrl: 'https://image.tmdb.org/t/p/w500/a.jpg' });
@@ -56,6 +56,17 @@ describe('the MCP server', () => {
 
     assert.equal(response.status, 405);
     assert.match(response.headers.get('request-id'), /^[0-9a-f-]{36}$/);
+  });
+});
+
+describe('a tool', () => {
+  it('fails without the error\'s message when a route cannot be asked', async (t) => {
+    const { app, call } = await connect(t, () => {});
+    app.inject = async () => {
+      throw new Error('secret internals');
+    };
+
+    assert.deepEqual(await call('list_latest', { site: '4khdhub' }), { text: 'The API failed to answer. Try again later.', isError: true });
   });
 });
 

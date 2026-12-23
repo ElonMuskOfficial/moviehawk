@@ -568,6 +568,9 @@ request may reach another copy of the API. Its tools ask the API's own routes in
 - **Errors** are tool results (`isError`) that say what to do next, so the model can.
 - **Text from the sites** is put on one line, and the server's instructions call it data: a title cannot
   pass for an instruction or for a line of the answer.
+- **`package.json`'s `overrides`** keep `inject`'s cookie helpers on versions that are not ES modules only:
+  Vercel cannot `require()` one, and every tool failed there (live, 2026-12-23). `npm test` runs without
+  Node's `require()` of ES modules too, so it fails as Vercel would.
 - **Open**, as the API is ([Not decided yet](#not-decided-yet)). A model may refuse a request for a
   copyrighted title; that is the model's own choice.
 

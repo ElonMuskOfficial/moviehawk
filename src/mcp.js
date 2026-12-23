@@ -8,6 +8,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { providerIds } from '../engine/index.js';
 import { linkName } from './names.js';
+import { problem } from './problems.js';
 
 // The most characters of links one answer gives. A client cuts or sets aside a long answer (Claude
 // Code: 25,000 tokens), and a post can have 300,000 characters (Dexter on 4KHDHub: 608 links).
@@ -223,8 +224,14 @@ function createServer(ask) {
  */
 export async function mcpRoutes(app) {
   const ask = async (path, query, signal) => {
-    const response = await app.inject({ url: path, query, signal });
-    return { ok: response.statusCode === 200, body: response.json() };
+    try {
+      const response = await app.inject({ url: path, query, signal });
+      return { ok: response.statusCode === 200, body: response.json() };
+    } catch (error) {
+      // A bug, or a client that left: its message is for the log, as a route's 500 is (problemOf).
+      if (!signal.aborted) app.log.error(error);
+      return { ok: false, body: problem(500, 'internal', 'The API failed to answer') };
+    }
   };
   const onerror = (error) => app.log.error(error);
   const handle = toNodeHandler(createMcpHandler(() => createServer(ask), { onerror }), { onerror });
