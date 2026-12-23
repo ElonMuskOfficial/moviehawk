@@ -348,7 +348,9 @@ is named by the URL it answered at. The links come with the post: its screen sho
   (`[HINDI – TAMIL – TELUGU]`) and a film of a collection are sections alike. A paragraph titles
   nothing (the post's prose), but for one set apart as a heading: all bold, without links, alone
   between two `<hr>` (`| BONUS EPiSODES |`, `New Episodes Every Week`; live, 2026-11-03: 5 of 261
-  posts).
+  posts). On Vegamovies and RogMovies a notice titles the section after it: a paragraph all in bold,
+  with words, without links or images, right above an `<hr>`
+  (`** DOWNLOAD हिंदी Dubbed ORG – English * (हिन्दी में) **`; live, 2026-12-23: 129 of 344 posts).
 - They are every download link, whatever gateway or host it leads to, so a host the engine has no
   extractor for loses no link: GetLink answers it `external`, and the user opens it in the browser.
   The site's own links are left out (HDHub4u's promo, genres, screenshots and "[How To Download]"),
@@ -553,8 +555,8 @@ it. It has no cache (Cache): it reads the sites on every request.
 |---|---|---|---|---|
 | HDHub4u | read | `/page/<n>/`, `ul.recent-movies`; 85 posts on page 1, then 15 | HTTP 404 | a Typesense API (`search.pingora.fyi`), 15 a page |
 | 4KHDHub | read | `/page/<n>/`, `.card-grid`; 18 | answers as its last page; the engine makes it `notFound` | `/page/<n>/?s=<q>`, 18 a page |
-| Vegamovies (`vegamovies.lease`) | read | `/page/<n>/`, `.movies-grid`; 21 on page 1, then 18 | HTTP 404 | `/ts-search.php?q=&page=` (Typesense), 15 a page |
-| RogMovies (`rogmovies.im`) | read | as Vegamovies; 21, then 20 | HTTP 404 | as Vegamovies |
+| Vegamovies (`vegamoviez.im`) | read | `/page/<n>/`, `.movies-grid`; 21 on page 1, then 18 | HTTP 404 | `/ts-search.php?q=&page=` (Typesense), 15 a page |
+| RogMovies (`rogmovies.hair`) | read | as Vegamovies; 21, then 20 | HTTP 404 | as Vegamovies |
 
 - 4KHDHub finds a post by the number at the end of its URL and ignores the slug, but needs one.
   It states no publication date or IMDb id. A series' title states no year, on both sites; HDHub4u
@@ -571,6 +573,8 @@ it. It has no cache (Cache): it reads the sites on every request.
   `Movie`'s `dateCreated`, RogMovies' its `datePublished`), and is not read. Vegamovies' cards
   load their images late, from `data-src`. Their `/?s=` goes to `/search.html`, whose script asks
   `/ts-search.php`. Every download button of the 168 posts (590) leads to NexDrive.
+- Vegamovies' domain also spells its name `vegamoviez` (`vegamoviez.im`, 2026-12-23): the engine
+  reads both as its label (`engine/urls.js`), and so does moviehawk-domains' healer.
 - Some posts link hosts that are gone: vegadrive.xyz (2020–21, not VegaDrive), RogMovies.art.
 
 ## Not decided yet
