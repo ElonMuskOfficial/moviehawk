@@ -1,7 +1,7 @@
 # MovieHawk
 
 An engine that reads movie and series sites (HDHub4u, 4KHDHub, Vegamovies, RogMovies), and a read-only HTTP API over it
-for web and mobile apps. Every request reads the live sites: there is no database.
+for web and mobile apps, and for AI clients ([MCP](#the-mcp-server)). Every request reads the live sites: there is no database.
 
 Written from scratch. The old crawler, API and bot stay in
 [moviehawk-bot](https://github.com/ElonMuskOfficial/moviehawk-bot), running until their
@@ -15,12 +15,12 @@ PORT=8080 HOST=0.0.0.0 npm start
 
 Node 22.9 or later. Dependencies: [Fastify](https://fastify.dev) 5 (the API), cheerio (HTML),
 [@upstash/redis](https://github.com/upstash/redis-js) (the cache), `@vercel/functions` (its reads
-after a response).
+after a response), the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) 2 with zod (the MCP server).
 
 | Folder | What |
 |---|---|
 | `engine/` | The engine. Consumers import only `engine/index.js` |
-| `src/` | The API: `server.js` (runs it: `npm start`, Vercel's entrypoint), `setup.js` (its Fastify options and setup), `sites.js` and `links.js` (routes), `names.js`, `problems.js` (errors), `domains.js`, `cache.js` |
+| `src/` | The API: `server.js` (runs it: `npm start`, Vercel's entrypoint), `setup.js` (its Fastify options and setup), `sites.js` and `links.js` (routes), `mcp.js` (the MCP server), `names.js`, `problems.js` (errors), `domains.js`, `cache.js` |
 | `vercel.json` | Vercel's config ([Deploy](#deploy)) |
 | `test/` | `test/engine/`, `test/api/`; `test/fixtures/` holds saved live pages |
 
@@ -545,6 +545,37 @@ it. It has no cache (Cache): it reads the sites on every request.
   Vegamovies 18, RogMovies 20, 21 on their first page).
 - **GetLink's `files` have no pagination**: a page lists a few (the most seen was 25, a pack's).
 - **Errors are RFC 9457, not AIP-193**, which is made for gRPC.
+
+## The MCP server
+
+The API for AI clients (Claude Code, ChatGPT), at `/mcp` (`src/mcp.js`): the
+[Model Context Protocol](https://modelcontextprotocol.io) over Streamable HTTP, without sessions, as each
+request may reach another copy of the API. Its tools ask the API's own routes in-process
+(`app.inject`), so the cache, the links' road and the errors are the routes'.
+
+| Tool | Route | Gives |
+|---|---|---|
+| `search_titles` (`query`, `site`, `page`) | SearchPosts, of all four sites at once or one | each match's title, post name and poster; a site that fails says so, and the others still answer |
+| `list_latest` (`site`, `page`) | ListPosts | titles and post names; no posters (HDHub4u lists 100 posts) |
+| `get_post` (`post`, `section`, `from_line`) | GetPost | the post's links, or its outline |
+| `open_link` (`url`, `section`, `from_line`) | GetLink | a file's downloads, more links, a post's name, or a page for the browser |
+
+- **Answers are short text**, not the routes' JSON: a model reads them, and a client cuts long ones
+  (Claude Code: 25,000 tokens). Links that take over 20,000 characters are given as an outline, then a
+  section per call, and a longer section in parts (`from_line`). Dexter on 4KHDHub is 300,000 characters
+  of JSON, and an outline of 2,300 (live, 2026-12-23).
+- **A link is opened by its URL**, not its name, which is the same URL a third longer.
+- **Errors** are tool results (`isError`) that say what to do next, so the model can.
+- **Text from the sites** is put on one line, and the server's instructions call it data: a title cannot
+  pass for an instruction or for a line of the answer.
+- **Open**, as the API is ([Not decided yet](#not-decided-yet)). A model may refuse a request for a
+  copyrighted title; that is the model's own choice.
+
+```bash
+claude mcp add --transport http --scope user moviehawk https://moviehawk.vercel.app/mcp   # Claude Code, this machine only
+```
+
+ChatGPT (web): Plugins, "Add custom MCP server", the same URL, "No authentication".
 
 ## The sites
 
