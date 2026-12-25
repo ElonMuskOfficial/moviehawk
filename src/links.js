@@ -1,7 +1,7 @@
 /**
  * A link (README.md, The API): GetLink, the page a user would choose on, as the sites lead there.
  */
-import { identify } from '../engine/index.js';
+import { EngineError, identify } from '../engine/index.js';
 import { queryOf, STALE_MS } from './cache.js';
 import { isWebUrl, linkHost, linkName, namedSections, postName, urlOfId } from './names.js';
 import { ProblemError } from './problems.js';
@@ -140,9 +140,23 @@ export async function linksRoutes(app, { engine, cached }) {
     const { link: id } = request.params;
     const url = urlOfId(id);
     if (!url) throw new ProblemError(400, 'invalidArgument', `Not the name of a link: links/${id}`);
-    return cached(request, reply, ({ kind }) => KEEP[kind], async (signal) => ({
-      name: linkName(url),
-      ...(await linkOf(engine, url, { signal })),
-    }));
+    try {
+      return await cached(request, reply, ({ kind }) => KEEP[kind], async (signal) => ({
+        name: linkName(url),
+        ...(await linkOf(engine, url, { signal })),
+      }));
+    } catch (error) {
+      // After the normal retries, offer the current file page for an interactive visit.
+      // Keep this outside the cache so the next request can resolve the file normally.
+      if (!(error instanceof EngineError) || error.upstreamStatus !== 403 ||
+          identify(error.url)?.id !== 'vegadrive' || request.signal.aborted) throw error;
+      const label = error.challenged ? 'VegaDrive requires browser verification' : 'VegaDrive refused server access';
+      reply.header('cache-control', 'no-store');
+      return {
+        name: linkName(url), kind: 'file', host: 'vegadrive', url: error.url,
+        filename: null, sizeBytes: null,
+        downloads: [{ server: 'vegadrive', kind: 'page', url: error.url, label }],
+      };
+    }
   });
 }
