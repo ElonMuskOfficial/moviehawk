@@ -13,8 +13,7 @@ import { sitesRoutes } from './sites.js';
 // (README.md, Names). Fastify's default, 100, would make them HTTP 414.
 const MAX_PARAM_LENGTH = 2048;
 
-// The most a request may take. GetLink takes 1 to 6 s live, 10 s when 10Gbps is slow; a host that
-// stalls through every retry would hold it about a minute.
+// Default for all routes except GetLink, which can wait for Vegadrop (links.js).
 const HANDLER_TIMEOUT_MS = 30_000;
 
 /**
