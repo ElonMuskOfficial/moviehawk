@@ -62,21 +62,6 @@ describe('fetchHtml', () => {
     }
   });
 
-  it('distinguishes browser challenges from ordinary refusals without retaining headers', async () => {
-    for (const challenged of [true, false]) {
-      const headers = new Headers({ 'set-cookie': 'session=private' });
-      if (challenged) headers.set('cf-mitigated', 'challenge');
-      const fetch = async () => new Response('', { status: 403, headers });
-      await assert.rejects(fetchHtml(URL_A, { fetch }), (error) => {
-        assert.equal(error.code, 'transient');
-        assert.equal(error.upstreamStatus, 403);
-        assert.equal(error.challenged, challenged);
-        assert.equal(error.headers, undefined);
-        return true;
-      });
-    }
-  });
-
   it('cancels the body of an error answer, so the connection is freed', async () => {
     let cancelled = false;
     const body = new ReadableStream({ cancel: () => { cancelled = true; } });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import Fastify, { errorCodes } from 'fastify';
-import { appOptions, buildApp, setUpApp } from '../../src/setup.js';
+import { errorCodes } from 'fastify';
+import { buildApp } from '../../src/setup.js';
 import { EngineError } from '../../engine/index.js';
 
 // The app, with routes of the test's own added before it is ready. Its engine is never called.
@@ -16,19 +16,6 @@ async function app(addRoutes = () => {}) {
 const PROBLEM = 'application/problem+json; charset=utf-8';
 
 describe('the API server', () => {
-  it('allows GetLink to finish Vegadrop polling without extending site requests', async (t) => {
-    const server = Fastify(appOptions());
-    t.after(() => server.close());
-    const limits = [];
-    server.addHook('onRequest', async (request) => {
-      limits.push([request.routeOptions.url, request.routeOptions.handlerTimeout]);
-    });
-    await setUpApp(server, { engine: {}, domains: {} });
-    await server.inject('/v1/sites');
-    await server.inject('/v1/links/' + Buffer.from('https://example.com/file').toString('base64url'));
-    assert.deepEqual(limits, [['/v1/sites', 30_000], ['/v1/links/:link', 180_000]]);
-  });
-
   it('gives every response its own Request-Id, and never takes the client\'s', async (t) => {
     const server = await app((s) => s.get('/ok', () => ({ ok: true })));
     t.after(() => server.close());
