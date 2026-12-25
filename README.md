@@ -168,6 +168,10 @@ consumer makes its own flow of them (the API's: GetLink).
   `download-link`, even when `prepare` reports `ready: false`. Only `download-link` determines
   readiness. Its mirrors (Telegram, GoFile, Buzzheavier, ...) are pages, which lead
   to the file in a browser. A zip has no Vegadrop.
+  If the VegaDrive file page still returns HTTP 403 after retries, GetLink offers the current
+  page for the user to open in a browser. This response has a single `page` link, null filename
+  and size, and `Cache-Control: no-store`. Only a `cf-mitigated: challenge` response is labelled
+  as requiring browser verification.
 - Vegadrop's answer states `expires_in_seconds: 120`: how long its page keeps the button ready.
   The file's URL still answered 20 minutes on (live, 2026-11-03), so it is a download as any
   other, kept as long.

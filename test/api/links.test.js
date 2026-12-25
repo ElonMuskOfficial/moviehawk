@@ -54,6 +54,44 @@ const sites = () => fakeEngine((url) => {
 const named = (url, label, host) => ({ name: `links/${id(url)}`, url, label, host });
 
 describe('GetLink', () => {
+  it('offers the current VegaDrive page on a challenge and retries on the next visit', async (t) => {
+    const original = 'https://one.vegadrive.app/s/file';
+    const current = 'https://two.vegadrive.me/s/file';
+    let attempts = 0;
+    const { engine } = fakeEngine(() => {
+      if (++attempts === 1) throw new EngineError('transient', 'challenge', {
+        url: current, upstreamStatus: 403, challenged: true,
+      });
+      return FILE;
+    });
+    const server = await app(engine);
+    t.after(() => server.close());
+
+    const first = await get(server, original);
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.headers['cache-control'], 'no-store');
+    assert.deepEqual(first.json(), {
+      name: 'links/' + id(original), kind: 'file', host: 'vegadrive', url: current,
+      filename: null, sizeBytes: null,
+      downloads: [{ server: 'vegadrive', kind: 'page', url: current, label: 'VegaDrive requires browser verification' }],
+    });
+    assert.deepEqual((await get(server, original)).json().downloads, FILE.downloads);
+    assert.equal(attempts, 2);
+  });
+
+  it('limits the browser fallback to refusals on VegaDrive file pages', async (t) => {
+    const { engine } = fakeEngine((url) => {
+      const upstreamStatus = url.endsWith('/busy') ? 503 : 403;
+      throw new EngineError('transient', 'upstream refused', { url, upstreamStatus });
+    });
+    const server = await app(engine);
+    t.after(() => server.close());
+    const refused = await get(server, 'https://two.vegadrive.me/s/refused');
+    assert.equal(refused.json().downloads[0].label, 'VegaDrive refused server access');
+    assert.equal((await get(server, 'https://two.vegadrive.me/s/busy')).statusCode, 504);
+    assert.equal((await get(server, HUBCLOUD)).statusCode, 504);
+  });
+
   it('opens a page of files where the user chooses, past GreenMotors: its title and groups, every web link', async (t) => {
     const { engine, calls } = sites();
     const server = await app(engine);
