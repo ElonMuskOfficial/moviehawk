@@ -113,10 +113,7 @@ async function request(url, method, { fetch: fetchFn = fetch, timeoutMs = 8000, 
     if (!response.ok) {
       await response.body?.cancel();
       const code = response.status === 404 || response.status === 410 ? 'notFound' : 'transient';
-      // Keep only the status and challenge indicator. Headers may include session cookies.
-      throw new EngineError(code, `${hostname} answered HTTP ${response.status}`, {
-        url, upstreamStatus: response.status, challenged: response.headers.get('cf-mitigated') === 'challenge',
-      });
+      throw new EngineError(code, `${hostname} answered HTTP ${response.status}`, { url });
     }
     return await read(response);
   } catch (error) {

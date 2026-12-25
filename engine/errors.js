@@ -13,20 +13,16 @@ export class EngineError extends Error {
   /**
    * @param {'notFound' | 'transient' | 'unrecognized' | 'unsupported'} code
    * @param {string} message
-   * @param {{ url?: string | null, cause?: unknown, upstreamStatus?: number, challenged?: boolean }} [details]
+   * @param {{ url?: string | null, cause?: unknown }} [details]
    *   `url`: the page that failed; `cause`: the error underneath (a network error, a timeout).
    * @throws {TypeError} For a code that is not one of the four: a caller comparing codes would
    *   never match it.
    */
-  constructor(code, message, { url = null, cause, upstreamStatus, challenged } = {}) {
+  constructor(code, message, { url = null, cause } = {}) {
     if (!CODES.has(code)) throw new TypeError(`Unknown EngineError code: ${code}`);
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'EngineError';
     this.code = code;
     this.url = url;
-    if (upstreamStatus !== undefined) {
-      this.upstreamStatus = upstreamStatus;
-      this.challenged = challenged === true;
-    }
   }
 }
