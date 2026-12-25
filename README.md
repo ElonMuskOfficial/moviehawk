@@ -66,7 +66,7 @@ pages, of 100 posts). HUBLinks and a HubDrive pack list files: the user chooses 
 | 0. Find | posters, a next page | `scrapeListing`, `searchPosts` | `GET /v1/sites/{site}/posts`, `/search?q=` | under 1 s |
 | 1. Post | the post, its links (`720p x264 [850MB]`) | `scrapePost` | `GET /v1/sites/{site}/posts/{post}` | up to 1 s |
 | 2. Files, where the sites list them | HUBLinks', a pack's or NexDrive's files, in its groups (`480p`: `Drive`, `Instant`; `-:Episodes: 1:-`: `V-Cloud`, `V-Drive`) | `expand` | `GET /v1/links/{link}`: `files` | up to 2 s |
-| 3. Download | name, size, download servers | `resolve` | `GET /v1/links/{link}`: `file` | Usually 1 to 6 s. VegaDrive can poll for 90 s while Vegadrop prepares a link. |
+| 3. Download | name, size, download servers | `resolve` | `GET /v1/links/{link}`: `file` | 1 to 6 s; 10 s when 10Gbps's redirects are slow; HubCDN, FastDL 1 to 4 s; VegaDrive 4 to 14 s (live, 2026-11-03), Vegadrop's link being made |
 
 A link straight to a file (HubCloud, HubCDN, a HubDrive file page) opens at step 3. Downloads
 expire within minutes or hours, so step 3 is always live.
@@ -100,9 +100,8 @@ those belong to its consumers.
 
 `createEngine({ domains, fetch, timeoutMs, waitMs })` gives the functions below, each with that
 config, so no call can read dead domains for lack of `domains`. A call's own option is `signal`.
-`waitMs` sets the polling window for a download its host prepares on request. Both the engine
-and the API allow 90 s for Vegadrop. Individual VegaDrive requests default to a 15 s timeout,
-and other hosts default to 8 s. A caller can override either with `timeoutMs`. What a consumer
+`waitMs` is how long `resolve` waits for a download its host makes on request (Vegadrop: 90 s by
+default, as its page waits); the API, which answers within 30 s, waits 20 s. What a consumer
 does with the pieces (which link to follow, how long to keep an answer) is its own.
 New domains need a new engine: its config never changes. Beside them, `identify(url)` says what a
 link is, from its URL alone: `{ type: 'gateway', id }`, `{ type: 'file', id, resolves }`,
@@ -163,10 +162,9 @@ consumer makes its own flow of them (the API's: GetLink).
 - V-Cloud is read as HubCloud (its file card, its download page, its servers: GoFile and
   `Downoad From Telegram` too); its download page's link is in its script, base64 of base64.
   FastDL is read as HubCDN: its script's `reurl` holds the file's URL on Google, as it is.
-  VegaDrive states the file's name and size. The resolver opens Vegadrop (10Gbps) with the file
-  page as Referer and no cookies. In Vegadrop's session each attempt calls `prepare` followed by
-  `download-link`, even when `prepare` reports `ready: false`. Only `download-link` determines
-  readiness. Its mirrors (Telegram, GoFile, Buzzheavier, ...) are pages, which lead
+  VegaDrive states the file's name and size; its Vegadrop (10Gbps) is followed as its page's
+  script does, in the page's session (its cookie): "prepare" until ready, then "download-link",
+  for the file on Google. Its mirrors (Telegram, GoFile, Buzzheavier, ...) are pages, which lead
   to the file in a browser. A zip has no Vegadrop.
 - Vegadrop's answer states `expires_in_seconds: 120`: how long its page keeps the button ready.
   The file's URL still answered 20 minutes on (live, 2026-11-03), so it is a download as any
@@ -447,15 +445,14 @@ RFC 9457, with the cause as the extension `code`:
 | The site said it is gone; no such site or route | 404 | `notFound` |
 | A name, `pageToken` or `q` the API cannot read | 400 (414 for a name over 2048 characters) | `invalidArgument` |
 | The site's page could not be read (a changed layout, a challenge page) | 502 | `unrecognized` |
-| The site did not answer (timeout, network error, any HTTP error but 404 and 410), or the route reached its time limit | 504 | `transient` |
+| The site did not answer (timeout, network error, any HTTP error but 404 and 410), or the request took over 30 s | 504 | `transient` |
 | A bug in the API (its message goes to the log, not the client) | 500 | `internal` |
 
 Every response has a `Request-Id` (RFC 6648: no `X-`), the server's own, to name a request in a
 bug report.
 
-Fastify's `handlerTimeout` is 30 s by default. GetLink allows 180 s to cover gateway lookups,
-file pages, the 90 s polling window and the last pair of API calls. Clients and proxies need
-to allow for this time and any cold start. The engine gets the request's `signal`, so it stops reading the
+A request takes 30 s at most (Fastify's `handlerTimeout`): a host that stalls through every retry
+would hold it about a minute. The engine gets the request's `signal`, so it stops reading the
 sites when the request times out or its client disconnects.
 
 ### Domains
@@ -525,9 +522,8 @@ of [moviehawk](https://github.com/ElonMuskOfficial/moviehawk) through Vercel's G
 every push deployed. Vercel's Fastify preset finds `src/server.js` (an entrypoint that imports
 Fastify) and serves its default export as one Vercel Function, in the region the project's
 settings name. Each instance starts the app once; all share one cache ([Cache](#cache)). Vercel stops it when
-traffic stops. Check that the function duration exceeds the 180 s GetLink timeout and allows for
-startup. Vercel's [Fluid compute default](https://vercel.com/docs/functions/configuring-functions/duration)
-is 300 s. HubCDN answers HTTP 429 to many requests at once from Vercel (live, 2026-11-02); one at a
+traffic stops. A client that disconnects does not end its request there: the API reads on, 30 s
+at most. HubCDN answers HTTP 429 to many requests at once from Vercel (live, 2026-11-02); one at a
 time they pass.
 
 `main` is protected by the GitHub ruleset `protect-main`: no force push, no deletion, for anyone.

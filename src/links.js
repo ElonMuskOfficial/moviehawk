@@ -132,9 +132,6 @@ const KEEP = {
  */
 export async function linksRoutes(app, { engine, cached }) {
   app.get('/v1/links/:link', {
-    // Allow for gateway and file requests before Vegadrop's 90 s polling window,
-    // plus the final prepare/download-link pair and the cache write.
-    handlerTimeout: 180_000,
     schema: { params: linkParams, querystring: queryOf(), response: { 200: link } },
   }, async (request, reply) => {
     const { link: id } = request.params;
