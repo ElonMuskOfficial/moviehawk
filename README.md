@@ -53,8 +53,8 @@ servers of its file or of each episode; the user chooses there.
 
 V-Cloud is HubCloud's software (its file card, its download page and servers); FastDL is HubCDN's.
 NexDrive pages of 2021–22 link V-Cloud's older link page (`vcloud.beer/api/index.php?link=`), which
-leads to one V-Cloud file. V-Cloud's, FastDL's and VegaDrive's files are resolved; GDToT, Filepress,
-DropGalaxy and the mirrors are opened in the browser.
+leads to one V-Cloud file. The engine resolves V-Cloud and FastDL files. The browser opens
+VegaDrive, GDToT, Filepress, DropGalaxy and the mirrors at their original URLs.
 
 The API goes the sites' way: it shows the pages where the user chooses, and opens on the way the
 pages that lead to one place. GreenMotors has one destination; a HubDrive file page, one HubCloud
@@ -66,7 +66,7 @@ pages, of 100 posts). HUBLinks and a HubDrive pack list files: the user chooses 
 | 0. Find | posters, a next page | `scrapeListing`, `searchPosts` | `GET /v1/sites/{site}/posts`, `/search?q=` | under 1 s |
 | 1. Post | the post, its links (`720p x264 [850MB]`) | `scrapePost` | `GET /v1/sites/{site}/posts/{post}` | up to 1 s |
 | 2. Files, where the sites list them | HUBLinks', a pack's or NexDrive's files, in its groups (`480p`: `Drive`, `Instant`; `-:Episodes: 1:-`: `V-Cloud`, `V-Drive`) | `expand` | `GET /v1/links/{link}`: `files` | up to 2 s |
-| 3. Download | name, size, download servers | `resolve` | `GET /v1/links/{link}`: `file` | 1 to 6 s; 10 s when 10Gbps's redirects are slow; HubCDN, FastDL 1 to 4 s; VegaDrive 4 to 14 s (live, 2026-11-03), Vegadrop's link being made |
+| 3. Download | name, size, download servers | `resolve` | `GET /v1/links/{link}`: `file` | 1 to 6 s, up to 10 s when 10Gbps's redirects are slow. HubCDN and FastDL take 1 to 4 s. |
 
 A link straight to a file (HubCloud, HubCDN, a HubDrive file page) opens at step 3. Downloads
 expire within minutes or hours, so step 3 is always live.
@@ -98,11 +98,9 @@ those belong to its consumers.
 | failure codes (`notFound`, ...) | where the configuration comes from |
 | file ids, moving URLs to current domains | logs |
 
-`createEngine({ domains, fetch, timeoutMs, waitMs })` gives the functions below, each with that
+`createEngine({ domains, fetch, timeoutMs })` gives the functions below, each with that
 config, so no call can read dead domains for lack of `domains`. A call's own option is `signal`.
-`waitMs` is how long `resolve` waits for a download its host makes on request (Vegadrop: 90 s by
-default, as its page waits); the API, which answers within 30 s, waits 20 s. What a consumer
-does with the pieces (which link to follow, how long to keep an answer) is its own.
+The consumer chooses which link to follow and how long to keep an answer.
 New domains need a new engine: its config never changes. Beside them, `identify(url)` says what a
 link is, from its URL alone: `{ type: 'gateway', id }`, `{ type: 'file', id, resolves }`,
 `{ type: 'post', id }` (a post of a site the engine reads, its path one segment), or null; and
@@ -130,7 +128,7 @@ consumer makes its own flow of them (the API's: GetLink).
 | `file` | one file on a host, named by its URL | |
 | `externalId` | the host's own file id | `xukqlp6jbsf8wja` |
 | `download` | one way to download a file: `{ server, kind, url, label }` | |
-| `server` | one server on HubCloud's or V-Cloud's download page, `hubcdn`, `fastdl`, or one of VegaDrive's (`vegadrop`, its mirrors by name) | `10gbps`, `fsl`, `vegadrop`, `telegram` |
+| `server` | one server on HubCloud's or V-Cloud's download page, `hubcdn` or `fastdl` | `10gbps`, `fsl`, `telegram` |
 
 ### Rules
 
@@ -147,7 +145,7 @@ consumer makes its own flow of them (the API's: GetLink).
 - `expand` gives a gateway page's links as the page gives them: a torrent, a host the engine does
   not know, HubCloud's Telegram link. Which to follow is the consumer's: `identify` is null for
   each of those. It reads one page, on its gateway's current domain.
-- `resolve` reads HubCloud, HubCDN, V-Cloud, FastDL and VegaDrive; another host's file is `unsupported`. A HubCDN file has
+- `resolve` reads HubCloud, HubCDN, V-Cloud and FastDL. Another host's file is `unsupported`. A HubCDN file has
   one download, `direct`: the file's URL (on R2 or Google) that its page's script holds,
   base64-encoded. Its name and size are that URL's headers, asked for with a HEAD request, which
   sends none of the file (a ranged GET would not do: Google answers it with the whole file); when
@@ -162,13 +160,6 @@ consumer makes its own flow of them (the API's: GetLink).
 - V-Cloud is read as HubCloud (its file card, its download page, its servers: GoFile and
   `Downoad From Telegram` too); its download page's link is in its script, base64 of base64.
   FastDL is read as HubCDN: its script's `reurl` holds the file's URL on Google, as it is.
-  VegaDrive states the file's name and size; its Vegadrop (10Gbps) is followed as its page's
-  script does, in the page's session (its cookie): "prepare" until ready, then "download-link",
-  for the file on Google. Its mirrors (Telegram, GoFile, Buzzheavier, ...) are pages, which lead
-  to the file in a browser. A zip has no Vegadrop.
-- Vegadrop's answer states `expires_in_seconds: 120`: how long its page keeps the button ready.
-  The file's URL still answered 20 minutes on (live, 2026-11-03), so it is a download as any
-  other, kept as long.
 - `domains`: the current domain of each site, gateway and host whose domain rotates, by hostname
   label (`{ hblinks: 'https://hblinks.lol' }`). Every URL is moved to it before it is read, files
   too (hubcloud.foo → hubcloud.ist), with nothing of its old origin (port, credentials). A label
@@ -371,9 +362,9 @@ one of four `kind`s:
 | Reaches | `kind` | Its fields |
 |---|---|---|
 | HUBLinks, a HubDrive pack, NexDrive (any gateway page where the user chooses: the engine gives its `sections`) | `files` | `title`: what the page calls itself, as it is (HUBLinks: its `<title>`, `Lupin.S04E01 – HUBLinks`; a pack: its header's name, `Lupin - S04 1080p WEB-DL Packs`), or null; `tags`: what the page states of itself, as it gives it (a pack: `Includes 9 files`, `Total Size: 23.61 GB`; HUBLinks: none); `sections`: its groups, each `{ title, lines }`, a line `{ title, tags, links }` (`tags`: what the page states of the line's file beside it, a pack's `3.1 GB`), a link as on GetPost; every web link, as the page orders them (HUBLinks: groups split by `<hr>`; a pack: one group, a line per file); each is a link, read by GetLink again |
-| A file on HubCloud, HubCDN, V-Cloud, FastDL or VegaDrive | `file` | `filename`: the file's own name, as its host states it; `sizeBytes`, `downloads` (`resolve`) |
+| A file on HubCloud, HubCDN, V-Cloud or FastDL | `file` | `filename`: the file's own name, as its host states it; `sizeBytes`, `downloads` (`resolve`) |
 | A post of a site the API reads (HDHub4u's link to the title's post on 4KHDHub) | `post` | `post`: the post's name, read by GetPost |
-| A file on another host, or a site the engine does not know | `external` | the page the user opens there |
+| A file on another host such as VegaDrive, or a site the engine does not know | `external` | the original URL the browser opens |
 
 Every kind but `post` also has `url`, the page the link opens on its site (its source:
 `https://hblinks.lol/archives/120993`), and `host`, that site, by the same rule as a link's
@@ -469,7 +460,7 @@ old domain meanwhile, while it redirects.
 When GitHub does not answer, or gives domains that cannot be used (no domain for one of
 `FALLBACK_DOMAINS`' labels, a domain with a path), the API starts with `FALLBACK_DOMAINS`, those
 of 2026-12-23, and logs why. Every label the engine reads is one of them (the four sites, and
-every gateway and host it opens: NexDrive, V-Cloud, FastDL and VegaDrive too), so a new label goes
+every gateway and host it opens, including NexDrive, V-Cloud and FastDL), so a new label goes
 into moviehawk-domains' `domains.json` before the API that needs it is deployed.
 
 ### V-Cloud and the region
@@ -493,7 +484,7 @@ it does not read is dropped). It is fresh for as long as it stays true, then sta
 | SearchPosts | 10 min | 1 day | |
 | GetPost | 15 min | 1 day | a site adds links to a post (a series' new episodes) |
 | GetLink, `files`, `post` or `external` | 1 hour | 1 day | where a link leads hardly changes |
-| GetLink, `file` | 5 min | none | its downloads expire, but not within 5 minutes (Vegadrop's too: 20 minutes on, live) |
+| GetLink, `file` | 5 min | none | its downloads remain valid for at least 5 minutes |
 
 A fresh answer is answered without reading the sites. A stale one is answered at once too, and the
 sites are read again after the response (`waitUntil`, from `@vercel/functions`), for the next

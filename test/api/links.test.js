@@ -159,6 +159,19 @@ describe('GetLink', () => {
     assert.deepEqual(calls, []);
   });
 
+  it('opens VegaDrive externally at the original URL without contacting the host', async (t) => {
+    const { engine, calls } = sites();
+    const server = await app(engine);
+    t.after(() => server.close());
+
+    for (const url of ['https://one.vegadrive.app/s/fKUnS7bwwHOh', 'https://two.vegadrive.me/s/j5QHZC6xTbc4?ref=share#file']) {
+      const response = await get(server, url);
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(response.json(), { name: `links/${id(url)}`, kind: 'external', host: 'vegadrive', url });
+    }
+    assert.deepEqual(calls, []);
+  });
+
   it('follows a HubDrive file page without a HubCloud server to its first link, and gives one without links as 404', async (t) => {
     const { engine } = fakeEngine((url) => ({ links: url === HUBDRIVE ? [{ url: TELEGRAM, label: 'Telegram File' }] : [] }));
     const server = await app(engine);

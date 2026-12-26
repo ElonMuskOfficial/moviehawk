@@ -7,7 +7,6 @@ import { resolveFastDl } from './fastdl.js';
 import { resolveHubCdn } from './hubcdn.js';
 import { resolveHubCloud } from './hubcloud.js';
 import { resolveVCloud } from './vcloud.js';
-import { resolveVegaDrive } from './vegadrive.js';
 
 // A file id is a plain token of letters, digits, _ and -. HubCloud shows a deleted file's search
 // page at "/drive/search-recover.php", which has the shape of a file URL but names no file.
@@ -46,7 +45,7 @@ const HOSTS = [
     externalId: (url) => (/^\/+embed(?:\.php)?\/?$/.test(url.pathname) ? fileId(url.searchParams.get('download')) : null),
     resolve: resolveFastDl,
   },
-  { id: 'vegadrive', externalId: pathId('s'), resolve: resolveVegaDrive },
+  { id: 'vegadrive', externalId: pathId('s') },
   // Older posts link "gofile.io/?c=<id>".
   { id: 'gofile', externalId: (url) => pathId('d')(url) ?? (url.pathname === '/' ? fileId(url.searchParams.get('c')) : null) },
   { id: 'hdstream4u', externalId: pathId('file') },

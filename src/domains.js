@@ -25,8 +25,6 @@ export const FALLBACK_DOMAINS = Object.freeze({
   hubcdn: 'https://hubcdn.wiki',
   vcloud: 'https://vcloud.my',
   fastdl: 'https://fastdl.beer',
-  // Posts link one.vegadrive.app, which redirects here.
-  vegadrive: 'https://two.vegadrive.me',
 });
 
 const TIMEOUT_MS = 10_000;
