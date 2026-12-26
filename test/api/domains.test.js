@@ -47,7 +47,7 @@ describe('startDomains', () => {
   });
 
   it('takes no domains without one of a gateway or host: its URLs would be read on any domain', async () => {
-    for (const label of ['greenmotors', 'hblinks', 'hubdrive', 'nexdrive', 'hubcloud', 'hubcdn', 'vcloud', 'fastdl', 'vegadrive']) {
+    for (const label of ['greenmotors', 'hblinks', 'hubdrive', 'nexdrive', 'hubcloud', 'hubcdn', 'vcloud', 'fastdl']) {
       const { [label]: _, ...without } = GITHUB;
 
       const { domains, fallbackBecause } = await startDomains(github(without));
@@ -55,6 +55,11 @@ describe('startDomains', () => {
       assert.deepEqual(domains, FALLBACK_DOMAINS, label);
       assert.equal(fallbackBecause, `no domain for ${label}`);
     }
+  });
+
+  it('accepts domains without VegaDrive because links open in the browser', async () => {
+    const { vegadrive, ...domains } = GITHUB;
+    assert.deepEqual(await readDomains(github(domains)), domains);
   });
 
   it('has fallback domains it would take from GitHub too', async () => {

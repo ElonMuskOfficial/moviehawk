@@ -14,6 +14,7 @@ describe('identify', () => {
     assert.deepEqual(identify('https://hubcloud.foo/drive/a'), { type: 'file', id: 'hubcloud', resolves: true });
     assert.deepEqual(identify('https://hubcloud.mov/box/a'), { type: 'file', id: 'hubcloud', resolves: true });
     assert.deepEqual(identify('https://hubcdn.wiki/file/cdn1'), { type: 'file', id: 'hubcdn', resolves: true });
+    assert.deepEqual(identify('https://two.vegadrive.me/s/j5QHZC6xTbc4'), { type: 'file', id: 'vegadrive', resolves: false });
     assert.deepEqual(identify('https://stape.fun/v/O4zGkRyymqCZ0J7/a.mkv'), { type: 'file', id: 'streamtape', resolves: false });
   });
 
