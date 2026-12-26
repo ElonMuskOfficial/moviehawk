@@ -5,7 +5,6 @@
  */
 import { pathToFileURL } from 'node:url';
 import Fastify from 'fastify';
-import { installDiagnostic } from './runtime-check.js';
 import { redisFromEnv } from './cache.js';
 import { startDomains } from './domains.js';
 import { appOptions, setUpApp } from './setup.js';
@@ -19,7 +18,6 @@ const redis = redisFromEnv();
 await setUpApp(app, { engine: createEngine({ domains, waitMs: 20_000 }), domains, redis });
 if (!redis) app.log.warn('No cache: KV_REST_API_URL and KV_REST_API_TOKEN are not set, so every request reads the sites');
 if (fallbackBecause) app.log.warn(`Started with the fallback domains: the domains URL could not be used (${fallbackBecause})`);
-installDiagnostic(app);
 await app.ready();
 
 /** Vercel's handler: each request, as Fastify's own server would take it. */
